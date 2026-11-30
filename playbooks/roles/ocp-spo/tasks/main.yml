@@ -83,9 +83,6 @@
 - name: Login to quay.io account
   shell: podman login quay.io -u {{ quay_username }} -p {{ quay_token }}
 
-- name: Login to Openshift
-  shell: "oc login {{ login_ocp_token }}"
-
 - name: Seccomp Testing 
   include_tasks: seccomp-testing.yml
 
