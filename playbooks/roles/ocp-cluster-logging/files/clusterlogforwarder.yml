@@ -92,7 +92,7 @@
     # ── Shared SSH key (used by both Kafka and Syslog blocks) ─────────────────
     - name: Create temporary SSH private key
       ansible.builtin.copy:
-        content: "{{ lookup('file', lookup('ansible.builtin.env', 'LOGGING_PRIVATE_KEY')) }}\n"
+        content: "{{ lookup('file', logging_private_key_path) }}\n"
         dest: "/tmp/logging_key"
         mode: '0600'
       delegate_to: localhost
@@ -131,11 +131,13 @@
       when: lokistack_present.stdout | length > 0
 
     # ── Syslog ────────────────────────────────────────────────────────────────
+    # ignore_errors: false overrides the enclosing block so the rescue/retry in the included file can run
     - name: Fetch Syslog logs with retry
       ansible.builtin.include_tasks: "{{ role_path }}/files/fetch-syslog-logs.yml"
       vars:
         _attempt: 1
       when: syslog_server_url is defined
+      ignore_errors: false
 
     # ── Elasticsearch ─────────────────────────────────────────────────────────
     - name: Fetch Elasticsearch logs with retry
@@ -288,6 +290,20 @@
       retries: 10
       delay: 90
   when: not enable_logging_uiplugin
+  ignore_errors: true
+
+# Collect logs through Google Cloud Logging (needs CLO >= 6.0 and a service account key file)
+- name: Collect logs from Google Cloud Logging
+  ansible.builtin.include_tasks: "{{ role_path }}/files/gcp-logs.yml"
+  when:
+    - (gcp_service_account_file | default('') | length > 0) or
+      (gcp_service_account_json | default('') | length > 0) or
+      (gcp_service_account_b64 | default('') | length > 0)
+    - clo_version | float >= 6.0
+
+- name: Generate consolidated summary log file named with the version label
+  ansible.builtin.command: >
+    python3 {{ role_path }}/files/aggregate-logs.py "{{ cl_log_dir }}" "{{ log_labels }}"
   ignore_errors: true
 
 - name: Create archive on target machine

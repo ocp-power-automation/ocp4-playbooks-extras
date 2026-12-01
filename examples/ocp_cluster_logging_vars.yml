@@ -23,3 +23,28 @@ kibana_ldap_validation: false
 log_collector_type: ""
 enable_logging_uiplugin: false
 clf_clean_up: false
+
+# CloudWatch secret content
+logging_cw_access_key_id: ""
+logging_cw_secret_access_key: ""
+# lokicred-secret for LokiStack (CLO >= 5.9)
+logging_loki_storage_endpoint: ""  # https://s3.jp-tok.cloud-object-storage.appdomain.cloud
+logging_loki_storage_region: ""    # jp-tok
+logging_loki_storage_bucket: ""
+logging_loki_access_key_id: ""
+logging_loki_access_key_secret: ""
+# NFS storage class setup, only run when the cluster has no StorageClass
+logging_nfs_setup_script: "/usr/local/bin/nfs-provisioner-setup.sh"
+# Cluster pull secret additions
+logging_art_images_auth: ""        # base64 auth for quay.io/redhat-user-workloads/ocp-art-tenant/art-images-share
+logging_stage_registry_user: ""    # registry.stage.redhat.io user
+logging_stage_registry_token: ""   # registry.stage.redhat.io token
+# External VMs, added to the inventory as syslog/kafka
+logging_syslog_vm_ip: ""
+logging_kafka_vm_ip: ""
+# Google Cloud Logging
+gcp_service_account_json: ""       # Service account JSON key
+gcp_project_id: ""                 # optional, defaults to project_id in the JSON key
+gcp_log_id_prefix: "aosqe-logging"
+gcp_log_wait_minutes: 2
+
