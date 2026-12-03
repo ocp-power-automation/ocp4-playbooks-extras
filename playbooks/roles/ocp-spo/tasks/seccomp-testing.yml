@@ -38,7 +38,7 @@
 
     - name: Deploy a Test Application (Nginx)
       shell: |
-        oc new-app --image-stream="openshift/nginx:1.22-ubi8"~https://github.com/sclorg/nginx-container.git --context-dir=1.26/test/test-app/
+        oc new-app --image-stream="openshift/nginx:1.26-ubi9"~https://github.com/sclorg/nginx-container.git --context-dir=1.26/test/test-app/
       ignore_errors: true
 
     - name: Wait for nginx pods to come up
