@@ -4,7 +4,7 @@
   block:
     - name: Enable Log Enricher for SPO DaemonSet (SPOD)
       shell: |
-        oc -n openshift-security-profiles patch spod spod --type=merge -p '{"spec":{"enableLogEnricher":true}}'
+        oc -n openshift-security-profiles patch spod spod --type=merge -p '{"spec":{"enricher":{"enableLogEnricher":true}}}'
 
     - name: Create Sectest project
       kubernetes.core.k8s:
@@ -18,6 +18,11 @@
               spo.x-k8s.io/enable-binding: "true"
               spo.x-k8s.io/enable-recording: "true"
 
+    - name: Switch to sectest project
+      ansible.builtin.command:
+        cmd: oc project sectest
+      changed_when: false
+
     - name: Create Seccomp Profile
       kubernetes.core.k8s:
         state: present
@@ -30,77 +35,11 @@
           spec:
             defaultAction: SCMP_ACT_LOG
 
-    - name: Create ImageStream
-      kubernetes.core.k8s:
-        state: present
-        namespace: sectest
-        definition:
-          apiVersion: image.openshift.io/v1
-          kind: ImageStream
-          metadata:
-            name: nginx-test
 
-    - name: Create BuildConfig
-      kubernetes.core.k8s:
-        state: present
-        namespace: sectest
-        definition:
-          apiVersion: build.openshift.io/v1
-          kind: BuildConfig
-          metadata:
-            name: nginx-test
-          spec:
-            source:
-              type: Git
-              git:
-                uri: https://github.com/sclorg/nginx-container.git
-                contextDir: 1.26/test/test-app/
-            strategy:
-              type: Source
-              sourceStrategy:
-                from:
-                  kind: ImageStreamTag
-                  name: nginx:1.22-ubi8
-                  namespace: openshift
-            output:
-              to:
-                kind: ImageStreamTag
-                name: nginx-test:latest
-
-    - name: Create DeploymentConfig
-      kubernetes.core.k8s:
-        state: present
-        namespace: sectest
-        definition:
-          apiVersion: apps.openshift.io/v1
-          kind: DeploymentConfig
-          metadata:
-            name: nginx-test
-          spec:
-            replicas: 1
-            selector:
-              app: nginx-test
-            template:
-              metadata:
-                labels:
-                  app: nginx-test
-              spec:
-                containers:
-                  - name: nginx
-                    image: nginx-test:latest
-                    ports:
-                      - containerPort: 8080
-            triggers:
-              - type: ConfigChange
-              - type: ImageChange
-                imageChangeParams:
-                  automatic: true
-                  containerNames:
-                    - nginx
-                  from:
-                    kind: ImageStreamTag
-                    name: nginx-test:latest
-                    namespace: sectest
+    - name: Deploy a Test Application (Nginx)
+      shell: |
+        oc new-app --image-stream="openshift/nginx:1.26-ubi9"~https://github.com/sclorg/nginx-container.git --context-dir=1.26/test/test-app/
+      ignore_errors: true
 
     - name: Wait for nginx pods to come up
       shell: 'oc get pods | grep "Running" | wc -l'
