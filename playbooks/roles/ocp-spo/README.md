@@ -20,7 +20,6 @@ Role Variables
 | spo_upgrade_channel | no | release-alpha-rhel-8 | Upgrade channel for SPO |
 | quay_username | yes | | quay account username where the operator images will be pushed |
 | quay_token | yes | | quay account token |
-| login_ocp_token | yes | | Openshift login token similar to "--token=sha256~C0VXA0zxpgCg4Z4yDDsIe3oC9kmwnX4aciJ69k8h7kM --server=https://api.rdr-*.ibm.com:6443" |
 | openshift_test_private_validation | no | false | Set it to true to run the openshift-tests-private tests |
 | openshift_test_private_golang_tarball | no | https://go.dev/dl/go1.24.1.linux-ppc64le.tar.gz | HTTPS URL for golang tarball |
 | openshift_test_private_git_branch | no | | Git branch for the openshift repo |
@@ -59,3 +58,4 @@ Author Information
 ------------------
 
 Aishwarya.Kamat@ibm.com
+Jaya.Narayana@ibm.com

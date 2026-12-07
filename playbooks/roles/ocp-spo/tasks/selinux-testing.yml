@@ -20,7 +20,7 @@
       shell: |
         oc create -f record-ns.yaml
         oc project record-demo
-        oc patch spod spod -p '{"spec":{"enableLogEnricher":true}}' --type=merge -n openshift-security-profiles
+        oc patch spod spod -p '{"spec":{"enricher":{"enableLogEnricher":true}}}' --type=merge -n openshift-security-profiles
         oc create -f profilerecording.yaml
       args:
         chdir: "{{ role_path }}/spo-demo"
@@ -61,7 +61,7 @@
 
     - name: Wait for Profile Recording to be Ready
       shell: |
-        oc wait --for=condition=ready --timeout=120s selinuxprofile test-recording-demo
+        oc wait --for=condition=ready --timeout=300s selinuxprofile test-recording-demo
         oc get selinuxprofile test-recording-demo
         
     - name: Verify profile Recording
