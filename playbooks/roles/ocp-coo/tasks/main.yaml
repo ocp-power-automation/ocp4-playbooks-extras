@@ -1,6 +1,12 @@
 ---
 
 # tasks file for playbooks/roles/ocp-coo
+- name: Create COO manifest directory on bastion
+  file:
+    path: "{{ coo_work_dir | default('/tmp/coo_logs', true) }}"
+    state: directory
+    mode: '0755'
+
 - name: Clean up COO operator and stack
   include_tasks: cleanup.yaml
   when: coo_cleanup

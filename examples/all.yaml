@@ -420,7 +420,7 @@ tempo_operator_namespace: "openshift-tempo-operator"
 opentelemetry_operator_namespace: "openshift-opentelemetry-operator"
 distributed_tracing_qe_repo: "https://github.com/openshift/distributed-tracing-console-plugin.git"
 distributed_tracing_qe_repo_branch: "release-1.0"
-chainsaw_tarball: "https://github.com/kyverno/chainsaw/releases/download/v0.2.9-beta.1/chainsaw_linux_ppc64le.tar.gz"
+chainsaw_tarball: "https://github.com/kyverno/chainsaw/releases/download/v0.2.15/chainsaw_linux_ppc64le.tar.gz"
 chainsaw_path: "/usr/local/"
 coo_work_dir: "/tmp/coo_logs"
 
