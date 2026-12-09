@@ -107,6 +107,8 @@
 - name: Check if exclude list exists
   stat:
     path: "{{ e2e_exclude_list_path }}"
+  delegate_to: localhost
+  become: false
   register: exclude_list
 
 - name: Create exclude e2e tests list
@@ -114,15 +116,20 @@
     src: "{{ e2e_exclude_list_path }}"
     dest: "{{ test_dir }}/origin/excluded_tests"
     mode: '0644'
-    remote_src: true
   when: exclude_list.stat.exists
 
-- name: Create empty exclude e2e tests list
-  file:
-    path: "{{ test_dir }}/origin/excluded_tests"
-    state: touch
-    mode: u=rw,g=r,o=r
+- name: Fall back to empty exclude e2e tests list
   when: not exclude_list.stat.exists
+  block:
+    - name: Warn if exclude list is not found
+      debug:
+        msg: "WARNING: e2e exclude list not found at {{ e2e_exclude_list_path }} (cluster_platform={{ cluster_platform }}, ocp_version={{ ocp_version }}). Running e2e tests with no exclusions."
+
+    - name: Create empty exclude e2e tests list
+      file:
+        path: "{{ test_dir }}/origin/excluded_tests"
+        state: touch
+        mode: u=rw,g=r,o=r
 
 - name: Create results directory
   file:
