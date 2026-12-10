@@ -1,0 +1,83 @@
+---
+# Backend e2e tests of netobserv/netobserv-operator (the Ginkgo suite installs the operator itself)
+
+- name: Install make
+  dnf:
+    name: make
+    state: present
+
+- name: Include role for installation of Go lang
+  include_role:
+    name: golang-installation
+  vars:
+    golang_tarball_url: "{{ noo_go_tarball }}"
+    golang_installation_path: "/usr/local"
+
+- name: Clone the netobserv-operator repository
+  git:
+    repo: "{{ noo_operator_repo }}"
+    dest: "{{ noo_directory }}/netobserv-operator"
+    version: "{{ noo_operator_branch }}"
+    force: true
+
+- name: Install the ginkgo CLI
+  command: go install github.com/onsi/ginkgo/v2/ginkgo
+  args:
+    chdir: "{{ noo_directory }}/netobserv-operator/integration-tests/backend"
+
+- name: Build the backend test binary
+  command: make build-test-binary
+  args:
+    chdir: "{{ noo_directory }}/netobserv-operator/integration-tests/backend"
+
+- name: Set the result file names
+  set_fact:
+    noo_result_file: "{{ noo_directory }}/noo-backend-e2e-result-{{ '%Y%m%d-%H%M%S' | strftime(ansible_date_time.epoch) }}.txt"
+    noo_summary_file: "{{ noo_directory }}/noo-backend-e2e-summary-{{ '%Y%m%d-%H%M%S' | strftime(ansible_date_time.epoch) }}.txt"
+    noo_status_file: "{{ noo_directory }}/noo-backend-e2e-status-log-{{ '%Y%m%d-%H%M%S' | strftime(ansible_date_time.epoch) }}.txt"
+
+# Test failures are reported in the result files, they must not fail the playbook
+- name: Run the backend e2e tests with Ginkgo
+  shell: |
+    set -o pipefail
+    umask 077
+    export QE_KUBEADMIN_PASSWORD=$(cat {{ noo_kubeadmin_password_file | quote }})
+    ginkgo run e2e-tests.test 2>&1 | tee {{ noo_result_file | quote }}
+  args:
+    chdir: "{{ noo_directory }}/netobserv-operator/integration-tests/backend"
+    executable: /bin/bash
+  async: 28800
+  poll: 60
+  register: ginkgo_run
+  failed_when: false
+
+- name: Save the passed, failed and skipped tests summary
+  shell: |
+    umask 077
+    echo "Ginkgo exit code: {{ ginkgo_run.rc | default('unknown') }}" > {{ noo_summary_file | quote }}
+    grep -E "^Ran [0-9]+ of [0-9]+ Specs" {{ noo_result_file | quote }} >> {{ noo_summary_file | quote }} || true
+    grep -E "Passed \| [0-9]+ Failed" {{ noo_result_file | quote }} >> {{ noo_summary_file | quote }} || echo "No Ginkgo summary line found, check the result file" >> {{ noo_summary_file | quote }}
+    echo "Failed tests:" >> {{ noo_summary_file | quote }}
+    grep -E "^\s*\[(FAIL|PANICKED|TIMEDOUT)\]" {{ noo_result_file | quote }} | sort -u >> {{ noo_summary_file | quote }} || true
+  args:
+    executable: /bin/bash
+  changed_when: false
+
+# Informational only, the suite installs and cleans up the operator itself so these must not fail the playbook
+- name: Save the cluster, catalog and operator status log
+  shell: |
+    umask 077
+    {
+      echo "Release type: "{{ noo_release_type | quote }}
+      echo "Catalog image: "{{ noo_catalog_image | quote }}
+      echo
+      echo "OCP version:"
+      oc get clusterversion 2>&1
+      echo
+      echo "Network Observability operator CSV:"
+      oc get csv -A -l '!olm.copiedFrom' 2>&1 | grep -i -E "^NAMESPACE|network-observability" || echo "No Network Observability CSV found"
+    } > {{ noo_status_file | quote }}
+  args:
+    executable: /bin/bash
+  changed_when: false
+  failed_when: false
