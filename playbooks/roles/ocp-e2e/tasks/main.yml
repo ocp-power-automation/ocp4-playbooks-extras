@@ -87,21 +87,42 @@
     dest: /tmp/kube-test-repo-list
     mode: '0755'
 
-- name: Download exclude e2e tests list file
-  when: e2e_tests_exclude_list_url != "" and github_token != ""
-  get_url:
-    url: "{{ e2e_tests_exclude_list_url }}"
-    dest: "{{ test_dir }}/origin/excluded_tests"
-    headers:
-      Authorization: "token {{ github_token }}"
-      Accept: application/vnd.github.v3.raw
+- name: Get ClusterVersion
+  command: oc get clusterversion version -o json
+  register: clusterversion
+
+- name: Extract OCP major.minor version
+  set_fact:
+    ocp_version: >-
+      {{
+        ((clusterversion.stdout | from_json).status.desired.version)
+        .split('.')[0:2] | join('.')
+      }}
+
+- name: Build exclude list path
+  set_fact:
+    e2e_exclude_list_path: >-
+      {{ playbook_dir }}/../e2e-exclude-list/{{ cluster_platform }}/{{ ocp_version }}/ocp{{ ocp_version }}_power_exclude_list_OVNKubernetes.txt
+
+- name: Check if exclude list exists
+  stat:
+    path: "{{ e2e_exclude_list_path }}"
+  register: exclude_list
 
 - name: Create exclude e2e tests list
-  when: e2e_tests_exclude_list_url == ""
+  copy:
+    src: "{{ e2e_exclude_list_path }}"
+    dest: "{{ test_dir }}/origin/excluded_tests"
+    mode: '0644'
+    remote_src: true
+  when: exclude_list.stat.exists
+
+- name: Create empty exclude e2e tests list
   file:
     path: "{{ test_dir }}/origin/excluded_tests"
     state: touch
     mode: u=rw,g=r,o=r
+  when: not exclude_list.stat.exists
 
 - name: Create results directory
   file:
