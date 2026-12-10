@@ -5,3 +5,9 @@ log_dir_path: "/tmp/logging/files/clf_logs"
 manifest_dir_path: "/tmp/logging/files"
 log_label: "test-clf"
 log_collector_type: vector
+
+# Google Cloud Logging collection (skipped when gcp_service_account_json is empty)
+gcp_service_account_json: ""      # Service account JSON key
+gcp_project_id: ""                # defaults to project_id inside the JSON key
+gcp_log_id_prefix: "aosqe-logging"
+gcp_log_wait_minutes: 2
