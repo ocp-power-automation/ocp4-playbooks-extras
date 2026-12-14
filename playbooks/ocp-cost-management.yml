@@ -1,5 +1,11 @@
 ---
 - name: Installation of the Cost Management Operator and run e2e
   hosts: bastion
+  gather_facts: false
+
+  environment:
+    ENV_FOR_DYNACONF: "prod"
+    KUBECONFIG: "/root/openstack-upi/auth/kubeconfig"
+
   roles:
-  - ocp-cost-management
+    - ocp-cost-management
