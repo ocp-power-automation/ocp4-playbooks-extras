@@ -1,0 +1,148 @@
+---
+# Clean up the existing Node Feature Discovery (NFD) operator resources
+- name: Clean up NFD Operator
+  block:
+    - name: Check if NodeFeatureDiscovery instances exist
+      shell: oc get NodeFeatureDiscovery -n "{{ nfd_namespace | default('openshift-nfd') }}" --no-headers | awk '{print $1}'
+      register: nfd_instances
+      ignore_errors: true
+
+    - name: Delete NodeFeatureDiscovery instances if exist
+      kubernetes.core.k8s:
+        state: absent
+        api_version: nfd.openshift.io/v1
+        kind: NodeFeatureDiscovery
+        name: "{{ item }}"
+        namespace: "{{ nfd_namespace | default('openshift-nfd') }}"
+      loop: "{{ nfd_instances.stdout_lines }}"
+      when: nfd_instances.stdout_lines is defined and nfd_instances.stdout_lines | length > 0
+      ignore_errors: true
+
+    - name: Get the name of cluster service version for NFD
+      shell: oc get csv -n "{{ nfd_namespace | default('openshift-nfd') }}" --no-headers | awk '{ if ($1 ~ /^nfd/) print $1 }'
+      register: nfd_csv
+      ignore_errors: true
+
+    - name: Get the name of subscription for NFD
+      shell: oc get subscription -n "{{ nfd_namespace | default('openshift-nfd') }}" --no-headers | awk '{ if ($1 ~ /^nfd/) print $1 }'
+      register: nfd_subscription
+      ignore_errors: true
+
+    - name: Get the name of operator group for NFD
+      shell: oc get operatorgroup -n "{{ nfd_namespace | default('openshift-nfd') }}" --no-headers | awk '{ if ($1 ~ /^openshift-nfd/) print $1 }'
+      register: nfd_operator_group
+      ignore_errors: true
+
+    - name: Delete the subscription if exists
+      kubernetes.core.k8s:
+        state: absent
+        api_version: operators.coreos.com/v1alpha1
+        kind: Subscription
+        name: "{{ item }}"
+        namespace: "{{ nfd_namespace | default('openshift-nfd') }}"
+      loop: "{{ nfd_subscription.stdout_lines }}"
+      when: nfd_subscription.stdout_lines is defined and nfd_subscription.stdout_lines | length > 0
+      ignore_errors: true
+
+    - name: Delete the operator group if exists
+      kubernetes.core.k8s:
+        state: absent
+        api_version: operators.coreos.com/v1
+        kind: OperatorGroup
+        name: "{{ item }}"
+        namespace: "{{ nfd_namespace | default('openshift-nfd') }}"
+      loop: "{{ nfd_operator_group.stdout_lines }}"
+      when: nfd_operator_group.stdout_lines is defined and nfd_operator_group.stdout_lines | length > 0
+      ignore_errors: true
+
+    - name: Delete the cluster service version if exists
+      kubernetes.core.k8s:
+        state: absent
+        api_version: operators.coreos.com/v1alpha1
+        kind: ClusterServiceVersion
+        name: "{{ item }}"
+        namespace: "{{ nfd_namespace | default('openshift-nfd') }}"
+      loop: "{{ nfd_csv.stdout_lines }}"
+      when: nfd_csv.stdout_lines is defined and nfd_csv.stdout_lines | length > 0
+      ignore_errors: true
+
+    - name: Check if all pods in the namespace have been deleted
+      shell: oc get pods -n "{{ nfd_namespace | default('openshift-nfd') }}" --no-headers 2>/dev/null | wc -l
+      register: nfd_pods
+      until: nfd_pods.stdout | int == 0
+      retries: 15
+      delay: 20
+      ignore_errors: true
+
+    - name: Get custom resource definitions for NFD
+      shell: oc get crd --no-headers 2>/dev/null | awk '{print $1}' | grep -E 'nfd\.openshift\.io|nodefeature'
+      register: nfd_crds
+      ignore_errors: true
+
+    - name: Delete custom resource definitions if exist
+      shell: oc delete crd {{ item }}
+      loop: "{{ nfd_crds.stdout_lines }}"
+      when: nfd_crds.stdout_lines is defined and nfd_crds.stdout_lines | length > 0
+      ignore_errors: true
+
+    - name: Delete the NFD Operator if exists
+      kubernetes.core.k8s:
+        state: absent
+        kind: Operator
+        name: "{{ item }}"
+      loop:
+        - nfd.openshift-nfd
+        - nfd-operator.openshift-nfd
+      ignore_errors: true
+
+    - name: Delete the namespace if exists
+      kubernetes.core.k8s:
+        state: absent
+        kind: Namespace
+        name: "{{ nfd_namespace | default('openshift-nfd') }}"
+      ignore_errors: true
+
+    - name: Check if the namespace gets deleted
+      shell: oc get namespace --no-headers 2>/dev/null | grep -w "{{ nfd_namespace | default('openshift-nfd') }}" | wc -l
+      register: nfd_namespace_status
+      until: nfd_namespace_status.stdout | int == 0
+      retries: 15
+      delay: 20
+      ignore_errors: true
+
+    - name: Check if CatalogSource exists
+      shell: oc get CatalogSource -n openshift-marketplace --no-headers 2>/dev/null | grep "nfd-catalogsource" | wc -l
+      register: nfd_catalogsource_exists
+      ignore_errors: true
+
+    - name: Delete CatalogSource if exists
+      kubernetes.core.k8s:
+        state: absent
+        api_version: operators.coreos.com/v1alpha1
+        kind: CatalogSource
+        name: nfd-catalogsource
+        namespace: openshift-marketplace
+      when: nfd_catalogsource_exists.stdout is defined and nfd_catalogsource_exists.stdout | int > 0
+      ignore_errors: true
+
+    - name: Delete ImageDigestMirrorSet if exists
+      kubernetes.core.k8s:
+        state: absent
+        api_version: config.openshift.io/v1
+        kind: ImageDigestMirrorSet
+        name: nfd-images-mirror-set
+      ignore_errors: true
+
+    - name: Check if ImageContentSourcePolicy exists
+      shell: oc get ImageContentSourcePolicy brew-registry --ignore-not-found --no-headers 2>/dev/null | wc -l
+      register: icsp_exists
+      ignore_errors: true
+
+    - name: Delete ImageContentSourcePolicy if exists
+      kubernetes.core.k8s:
+        state: absent
+        api_version: operator.openshift.io/v1alpha1
+        kind: ImageContentSourcePolicy
+        name: brew-registry
+      when: icsp_exists.stdout is defined and icsp_exists.stdout | int > 0
+      ignore_errors: true

@@ -15,6 +15,8 @@ Role Variables
 | Variable                    | Required | Default                                    | Comments                                            |
 |-----------------------------|----------|--------------------------------------------|-----------------------------------------------------|
 | ocp_nfd  |yes | False| Flag to be set to true to run this playbook |
+| nfd_cleanup  | no | False| Flag is used to clean NFD Operator resources |
+| nfd_namespace | no | openshift-nfd | Target namespace for NFD Operator |
 | update_channel  | no | It uses default channel | It is used to set subscription channel for NFD Operator |
 | nfd_instance_image_version  | no | It uses cluster version(eg. 4.9) |This image is used while creating NFD Custom Resource |
 | nfd_catalogsource  | no | It uses default redhat-operators CatalogSource | It is used to set Index-Image of NFD Operator in the CatalogSource |
@@ -22,23 +24,20 @@ Role Variables
 
 #### Note:
 
-- The playbook automatically detects the cluster version (4.x or 5.x) and uses the appropriate registry path.
 - To modify *ImageDigestMirrorSet*, update the template at `playbooks/roles/ocp-nfd-operator/templates/ImageDigestMirrorSet.yaml.j2`.
-- The `{{ openshift_version }}` variable is automatically set to `openshift4` or `openshift5` based on cluster version.
 
 Default ImageDigestMirrorSet configuration:
 ```yaml
+---
+apiVersion: config.openshift.io/v1
+kind: ImageDigestMirrorSet
+metadata:
+  name: nfd-images-mirror-set
 spec:
   imageDigestMirrors:
   - mirrors:
-    - quay.io/redhat-user-workloads/ocp-art-tenant/art-images-share
-    source: registry.redhat.io/{{ openshift_version }}/ose-cluster-nfd-operator-bundle
-  - mirrors:
-    - quay.io/redhat-user-workloads/ocp-art-tenant/art-images-share
-    source: registry.redhat.io/{{ openshift_version }}/ose-cluster-nfd-rhel9-operator
-  - mirrors:
-    - quay.io/redhat-user-workloads/ocp-art-tenant/art-images-share
-    source: registry.redhat.io/{{ openshift_version }}/ose-node-feature-discovery-rhel9
+    - registry.stage.redhat.io
+    source: registry.redhat.io
 ```
 
 Dependencies
@@ -60,9 +59,9 @@ What's New
 ----------
 
 - **Migrated from ImageContentSourcePolicy to ImageDigestMirrorSet** (OCP 4.13+ requirement)
-- **Automatic version detection**: Playbook detects cluster version and uses appropriate registry paths
+- **Added registry.stage.redhat.io mirror to ImageDigestMirrorSet**
+- **Added cleanup task (`cleanup.yml`)** to clean up NFD operator resources
 - **Removed global-secret-update dependency**: No longer required
-- **Support for both OCP 4.x and 5.x clusters**: Uses `openshift4` or `openshift5` registry paths automatically
 
 License
 -------
