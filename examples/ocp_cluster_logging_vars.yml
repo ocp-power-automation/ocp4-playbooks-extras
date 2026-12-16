@@ -45,6 +45,6 @@ logging_kafka_vm_ip: ""
 # Google Cloud Logging
 gcp_service_account_json: ""       # Service account JSON key
 gcp_project_id: ""                 # optional, defaults to project_id in the JSON key
-gcp_log_id_prefix: "aosqe-logging"
+gcp_log_id_prefix: ""
 gcp_log_wait_minutes: 2
 

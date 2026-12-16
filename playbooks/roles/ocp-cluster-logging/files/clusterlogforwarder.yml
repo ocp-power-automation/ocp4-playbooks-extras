@@ -301,9 +301,15 @@
       (gcp_service_account_b64 | default('') | length > 0)
     - clo_version | float >= 6.0
 
+- name: Copy aggregate-logs.py to the bastion
+  ansible.builtin.copy:
+    src: "{{ role_path }}/files/aggregate-logs.py"
+    dest: "{{ file_path }}/aggregate-logs.py"
+    mode: "0755"
+
 - name: Generate consolidated summary log file named with the version label
   ansible.builtin.command: >
-    python3 {{ role_path }}/files/aggregate-logs.py "{{ cl_log_dir }}" "{{ log_labels }}"
+    python3 {{ file_path }}/aggregate-logs.py "{{ cl_log_dir }}" "{{ log_labels }}"
   ignore_errors: true
 
 - name: Create archive on target machine
