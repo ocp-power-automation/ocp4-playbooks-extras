@@ -276,6 +276,11 @@
       go_tarball: "{{ fio_golang_tarball }}"
       golang_path: "/usr/local/"
 
+  - name: Run go mod tidy
+    make:
+      chdir: "{{ fio_directory }}/openshift-tests-private"
+      target: go-mod-tidy
+
   - name: Run make target
     make:
       chdir: "{{ fio_directory }}/openshift-tests-private"
