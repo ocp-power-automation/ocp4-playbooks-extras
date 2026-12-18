@@ -1,0 +1,9 @@
+---
+# defaults file for playbooks/roles/ocp-nfd-operator
+ocp_nfd: false
+nfd_cleanup: false
+update_channel: ""
+nfd_instance_image_version: ""
+nfd_catalogsource: ""
+check_nxgzip_label: false
+nfd_namespace: "openshift-nfd"
