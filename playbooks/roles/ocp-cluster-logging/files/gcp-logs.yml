@@ -1,0 +1,151 @@
+---
+# Forward logs to Google Cloud Logging, collect them directly via Google Cloud Logging API, then clean up.
+
+- name: Collect logs from Google Cloud Logging
+  block:
+    - name: Use the service account key file given by path
+      ansible.builtin.set_fact:
+        gcp_key_path: "{{ gcp_service_account_file }}"
+        gcp_key_is_temp: false
+      when: gcp_service_account_file | default('') | length > 0
+
+    - name: Write the service account key from a variable to a private temporary file
+      when: gcp_service_account_file | default('') | length == 0
+      block:
+        - name: Create a temporary file for the service account key
+          ansible.builtin.tempfile:
+            state: file
+            suffix: .json
+          register: gcp_key_tmp
+
+        - name: Write the service account key
+          ansible.builtin.copy:
+            content: >-
+              {{ gcp_service_account_json
+                 if (gcp_service_account_json | default('') | length > 0)
+                 else (gcp_service_account_b64 | b64decode) }}
+            dest: "{{ gcp_key_tmp.path }}"
+            mode: "0600"
+          no_log: true
+
+        - name: Remember the temporary key path
+          ansible.builtin.set_fact:
+            gcp_key_path: "{{ gcp_key_tmp.path }}"
+            gcp_key_is_temp: true
+
+    - name: Check the service account key file exists
+      ansible.builtin.stat:
+        path: "{{ gcp_key_path }}"
+      register: gcp_key_file
+
+    - name: Fail when the service account key file is missing
+      ansible.builtin.fail:
+        msg: "Service account key file '{{ gcp_key_path }}' does not exist on the bastion."
+      when: not gcp_key_file.stat.exists
+
+    - name: Read the project id from the service account key
+      ansible.builtin.shell: jq -r .project_id "{{ gcp_key_path }}"
+      register: gcp_key_project
+      changed_when: false
+      when: gcp_project_id | default('') | length == 0
+
+    - name: Set the GCP project fact
+      ansible.builtin.set_fact:
+        gcp_project: "{{ gcp_project_id if (gcp_project_id | default('') | length > 0) else gcp_key_project.stdout }}"
+
+    - name: Fail when the project id could not be determined
+      ansible.builtin.fail:
+        msg: "Could not determine the GCP project id. Set gcp_project_id."
+      when: gcp_project | length == 0 or gcp_project == 'null'
+
+    - name: Check the logcollector ServiceAccount exists
+      ansible.builtin.shell: oc get sa logcollector -n openshift-logging
+      changed_when: false
+
+    - name: Create the GCP credentials secret
+      ansible.builtin.shell: >
+        oc -n openshift-logging create secret generic gcp-secret
+        --from-file=google-application-credentials.json={{ gcp_key_path }}
+        --dry-run=client -o yaml | oc apply -f -
+
+    - name: Create a directory for the GCP logs
+      ansible.builtin.file:
+        path: "{{ cl_log_dir }}/gcp"
+        state: directory
+        mode: '0755'
+
+    - name: Install Google Cloud dependencies on bastion
+      ansible.builtin.pip:
+        name:
+          - google-auth
+          - requests
+
+    - name: Copy Python script to fetch GCP logs
+      ansible.builtin.copy:
+        src: "{{ role_path }}/files/get-gcp-logs.py"
+        dest: "{{ file_path }}/get-gcp-logs.py"
+        mode: "0755"
+
+    - name: Generate the GCP ClusterLogForwarder manifest
+      ansible.builtin.template:
+        src: "{{ role_path }}/templates/gcp-clf.yml.j2"
+        dest: "{{ file_path }}/gcp-clf.yml"
+        mode: "0644"
+
+    - name: Apply the GCP ClusterLogForwarder
+      ansible.builtin.shell: oc apply -f "{{ file_path }}/gcp-clf.yml"
+
+    - name: Wait for the gcp-collector pods to be Running
+      ansible.builtin.shell: >
+        oc get pods -n openshift-logging --no-headers 2>/dev/null |
+        awk '$1 ~ /^gcp-collector/ {t++; if ($3 != "Running") n++} END {print (t > 0 && n == 0) ? "ok" : "wait"}'
+      register: gcp_pods
+      changed_when: false
+      until: gcp_pods.stdout == "ok"
+      retries: 20
+      delay: 15
+
+    - name: Pause to let logs reach Google Cloud Logging
+      ansible.builtin.pause:
+        minutes: "{{ gcp_log_wait_minutes }}"
+
+    - name: Fetch logs from Google Cloud Logging via API
+      ansible.builtin.command: >
+        python3 {{ file_path }}/get-gcp-logs.py "{{ gcp_key_path }}" "{{ gcp_project }}" "{{ gcp_log_id_prefix }}" "{{ cl_log_dir }}" fetch
+      register: gcp_fetch_result
+      changed_when: true
+
+    - name: Validate GCP logs have content
+      ansible.builtin.shell: |
+        [ -s "{{ cl_log_dir }}/gcp/application.txt" ] && \
+        [ -s "{{ cl_log_dir }}/gcp/audit.txt" ] && \
+        [ -s "{{ cl_log_dir }}/gcp/infrastructure.txt" ]
+      changed_when: false
+
+  rescue:
+    - name: Warn — GCP log collection failed
+      ansible.builtin.debug:
+        msg: "WARNING: GCP log collection failed. Continuing."
+
+  always:
+    - name: Delete the GCP ClusterLogForwarder
+      ansible.builtin.shell: oc delete obsclf gcp-collector -n openshift-logging --ignore-not-found
+      ignore_errors: true
+
+    - name: Delete the GCP credentials secret
+      ansible.builtin.shell: oc delete secret gcp-secret -n openshift-logging --ignore-not-found
+      ignore_errors: true
+
+    - name: Delete the log files from Google Cloud Logging
+      ansible.builtin.command: >
+        python3 {{ file_path }}/get-gcp-logs.py "{{ gcp_key_path }}" "{{ gcp_project }}" "{{ gcp_log_id_prefix }}" "{{ cl_log_dir }}" delete
+      ignore_errors: true
+      when:
+        - gcp_project is defined
+        - gcp_key_path is defined
+
+    - name: Remove the temporary service account key
+      ansible.builtin.file:
+        path: "{{ gcp_key_tmp.path }}"
+        state: absent
+      when: gcp_key_tmp.path is defined

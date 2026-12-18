@@ -5,8 +5,11 @@ lokistack_namespace="${2:-openshift-logging}"
 lokistack_route=$(oc get route ${lokistack_name} -n ${lokistack_namespace} -o json |jq '.spec.host' -r)
 
 ## cluster-admin role is need for the below query.
-bearer_token=$(oc whoami -t)
-if [[ $bearer_token ==  "" ]];then
+bearer_token=$(oc whoami -t 2>/dev/null)
+if [[ -z "$bearer_token" ]]; then
+   bearer_token=$(oc create token logcollector -n "${lokistack_namespace}" 2>/dev/null || oc create token default -n "${lokistack_namespace}" 2>/dev/null)
+fi
+if [[ -z "$bearer_token" ]]; then
    echo "can not find the bearer token"
    exit 1
 fi

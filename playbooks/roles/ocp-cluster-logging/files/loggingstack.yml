@@ -27,6 +27,147 @@
     ocp_server_version: "{{ ocp_version.stdout | float }}"
     file_path: "{{ manifest_dir_path | default('/tmp/logging/files', true) }}"
 
+# ── 3a. Prerequisites that used to be done by hand ───────────────────────────
+# Credentials are read from variables (pass them with -e @logging_secrets.yml, vault recommended).
+# A step is skipped when its variables are empty.
+
+- name: Install required Ansible collections on the controller
+  ansible.builtin.shell: >
+    ansible-galaxy collection list 2>/dev/null | grep -q "^{{ item }} " ||
+    ansible-galaxy collection install {{ item }}
+  loop:
+    - community.general
+    - kubernetes.core
+  delegate_to: localhost
+  changed_when: false
+
+- name: Create openshift-logging namespace if it does not exist
+  ansible.builtin.shell: oc get ns openshift-logging >/dev/null 2>&1 || oc create ns openshift-logging
+  changed_when: false
+
+- name: Create CloudWatch secret
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: "{{ cloudwatch_secret }}"
+        namespace: openshift-logging
+      type: Opaque
+      stringData:
+        aws_access_key_id: "{{ logging_cw_access_key_id }}"
+        aws_secret_access_key: "{{ logging_cw_secret_access_key }}"
+  no_log: true
+  when:
+    - cloudwatch_secret | default('') | length > 0
+    - logging_cw_access_key_id | default('') | length > 0
+    - logging_cw_secret_access_key | default('') | length > 0
+
+- name: Create LokiStack credential secret (lokicred-secret, CLO >= 5.9)
+  kubernetes.core.k8s:
+    state: present
+    definition:
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: lokicred-secret
+        namespace: openshift-logging
+      type: Opaque
+      stringData:
+        endpoint: "{{ logging_loki_storage_endpoint }}"
+        region: "{{ logging_loki_storage_region }}"
+        bucketnames: "{{ logging_loki_storage_bucket }}"
+        access_key_id: "{{ logging_loki_access_key_id }}"
+        access_key_secret: "{{ logging_loki_access_key_secret }}"
+  no_log: true
+  when:
+    - clo_version | float >= 5.9
+    - logging_loki_access_key_id | default('') | length > 0
+    - logging_loki_access_key_secret | default('') | length > 0
+
+# Storage class: run the NFS provisioner setup only when the cluster has none
+- name: Count storage classes
+  ansible.builtin.shell: oc get storageclass --no-headers 2>/dev/null | wc -l
+  register: sc_count
+  changed_when: false
+
+- name: Set up NFS storage class when none exists
+  ansible.builtin.shell: |
+    chmod +x {{ logging_nfs_setup_script | default('/usr/local/bin/nfs-provisioner-setup.sh') }}
+    {{ logging_nfs_setup_script | default('/usr/local/bin/nfs-provisioner-setup.sh') }}
+  when: sc_count.stdout | int == 0
+
+# Pull secret: add the ART images share and stage registry credentials
+- name: Add registry credentials to the cluster pull secret
+  ansible.builtin.shell: |
+    set -e
+    tmp=$(mktemp -d)
+    trap 'rm -rf "$tmp"' EXIT
+    oc get secret/pull-secret -n openshift-config -o jsonpath='{.data.\.dockerconfigjson}' | base64 -d > "$tmp/pull.json"
+    [ -s "$tmp/pull.json" ] || { echo "existing pull secret is empty"; exit 1; }
+    jq '
+      (if (env.ART_AUTH // "") != "" then
+         .auths["quay.io/redhat-user-workloads/ocp-art-tenant/art-images-share"] = {auth: env.ART_AUTH}
+       else . end)
+      | (if (env.STAGE_TOKEN // "") != "" then
+         .auths["registry.stage.redhat.io"] = {auth: ((env.STAGE_USER + ":" + env.STAGE_TOKEN) | @base64)}
+       else . end)
+    ' "$tmp/pull.json" > "$tmp/pull-new.json"
+    if cmp -s <(jq -S . "$tmp/pull.json") <(jq -S . "$tmp/pull-new.json"); then
+      echo "pull-secret-unchanged"
+    else
+      oc set data secret/pull-secret -n openshift-config --from-file=.dockerconfigjson="$tmp/pull-new.json"
+      echo "pull-secret-updated"
+    fi
+  args:
+    executable: /bin/bash
+  environment:
+    ART_AUTH: "{{ logging_art_images_auth | default('') }}"
+    STAGE_USER: "{{ logging_stage_registry_user | default('') }}"
+    STAGE_TOKEN: "{{ logging_stage_registry_token | default('') }}"
+  register: pull_secret_result
+  changed_when: "'pull-secret-updated' in pull_secret_result.stdout"
+  no_log: true
+  when: >
+    (logging_art_images_auth | default('') | length > 0) or
+    (logging_stage_registry_token | default('') | length > 0)
+
+- name: Wait for the pull secret to roll out to the nodes
+  when: pull_secret_result is changed
+  block:
+    - name: Give the machine config operator time to pick up the change
+      ansible.builtin.pause:
+        seconds: 60
+
+    - name: Wait for machine config pools to be Updated
+      ansible.builtin.shell: oc wait mcp --all --for=condition=Updated=True --timeout=30m
+      changed_when: false
+
+# External VMs: add them to the in-memory inventory when not already defined
+- name: Set SSH key path for the external VMs
+  ansible.builtin.set_fact:
+    logging_private_key_path: "{{ lookup('ansible.builtin.env', 'LOGGING_PRIVATE_KEY') | default(lookup('ansible.builtin.env', 'HOME') ~ '/.ssh/id_rsa', true) }}"
+
+- name: Add external VMs to the inventory
+  ansible.builtin.add_host:
+    name: "{{ item.name }}"
+    groups: external_vms
+    ansible_host: "{{ item.ip }}"
+    ansible_user: root
+    ansible_connection: ssh
+    ansible_python_interpreter: /usr/bin/python3
+    ansible_ssh_private_key_file: "{{ logging_private_key_path }}"
+  loop:
+    - { name: syslog, ip: "{{ logging_syslog_vm_ip | default('') }}" }
+    - { name: kafka, ip: "{{ logging_kafka_vm_ip | default('') }}" }
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.ip | length > 0
+    - item.name not in groups['all']
+
+
 
 # ── 4. Validate external service URLs and bootstrap Python on remote VMs ──────
 - name: Validate external service URLs and install Python on remote hosts
