@@ -7,9 +7,9 @@
     - name: Save the logs on Kafka server
       ansible.builtin.shell: |
         mkdir -p {{ external_server_logs_path }}/kafka
-        {{ kafka_path }}/kafka-console-consumer.sh --bootstrap-server {{ kafka_host }}:{{ kafka_port }} --topic {{ app_log_label }} --max-messages 10 --timeout-ms 20000 > {{ external_server_logs_path }}/kafka/application.txt
-        {{ kafka_path }}/kafka-console-consumer.sh --bootstrap-server {{ kafka_host }}:{{ kafka_port }} --topic {{ audit_log_label }} --max-messages 10 --timeout-ms 20000 > {{ external_server_logs_path }}/kafka/audit.txt
-        {{ kafka_path }}/kafka-console-consumer.sh --bootstrap-server {{ kafka_host }}:{{ kafka_port }} --topic {{ infra_log_label }} --max-messages 10 --timeout-ms 20000 > {{ external_server_logs_path }}/kafka/infrastructure.txt
+        {{ kafka_path }}/kafka-console-consumer.sh --bootstrap-server {{ kafka_host }}:{{ kafka_port }} --topic {{ app_log_label }} --from-beginning --max-messages 10 --timeout-ms 20000 > {{ external_server_logs_path }}/kafka/application.txt
+        {{ kafka_path }}/kafka-console-consumer.sh --bootstrap-server {{ kafka_host }}:{{ kafka_port }} --topic {{ audit_log_label }} --from-beginning --max-messages 10 --timeout-ms 20000 > {{ external_server_logs_path }}/kafka/audit.txt
+        {{ kafka_path }}/kafka-console-consumer.sh --bootstrap-server {{ kafka_host }}:{{ kafka_port }} --topic {{ infra_log_label }} --from-beginning --max-messages 10 --timeout-ms 20000 > {{ external_server_logs_path }}/kafka/infrastructure.txt
       async: 120
       poll: 10
       vars:
