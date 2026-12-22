@@ -1,84 +1,33 @@
 ---
-# Change project to default
-- name: Change project to default
-  shell: oc project default
+# Cluster pull-secret is expected to already contain credentials for registry.stage.redhat.io.
+# This role creates a cluster-wide ImageDigestMirrorSet so that pulls from registry.redhat.io
+# are redirected to registry.stage.redhat.io.
 
-# Check if secret podman-secret is exist
-- name: Check if secret podman-secret is exist in current namespace
-  shell: oc get secret podman-secret | wc -l
-  register: login_secret
+- name: Generate IDMS from template
+  template:
+    src: idms.yaml.j2
+    dest: /tmp/global-stage-idms.yaml
 
-- name: Fail if secret podman-secret doesnot exist in current namespace
-  fail:
-    msg: "Secret podman-secret doesnot exist in current namespace"
-  when: login_secret.stdout|int!=2
-
-# Get pull seret and store it in root location
-- name: Getting pull Secret
-  shell: |
-    oc get secret/pull-secret -n openshift-config -o json | jq -r '.data.".dockerconfigjson"' | base64 -d > $HOME/authfile
-  register: output
+- name: Apply global stage IDMS
+  shell: oc apply -f /tmp/global-stage-idms.yaml
+  register: idms_apply
   ignore_errors: yes
 
-- name: Fail if unable to pull secret/pull-secret 
+- name: Fail if applying IDMS failed
   fail:
-    msg: "Unable to pull secret/pull-secret : {{  output.stderr }}"
-  when: output.failed
+    msg: "Applying IDMS failed : {{ idms_apply.stderr }}"
+  when: idms_apply.failed
 
-# Get username and password from secret
-- name: Get username from Secret
-  shell: |
-    oc get secret podman-secret -o jsonpath="{.data.username}"| base64 --decode
-  register: podman_username
-  ignore_errors: yes
+# Nodes are updated by the Machine Config Operator only when the IDMS was created or changed
+- name: Wait for MachineConfigPool to start updating
+  pause:
+    seconds: 60
+  when: "'unchanged' not in idms_apply.stdout"
 
-- name: Fail when unable to get username from secret
-  fail:
-    msg: "Unable to get username from secret please check secret. {{ podman_username.stderr }}"
-  when: podman_username.failed or podman_username == "" or podman_username == None
-
-- name: Get password from Secret
-  shell: |
-    oc get secret podman-secret -o jsonpath="{.data.password}" | base64 --decode
-  register: podman_password
-  ignore_errors: yes
-
-- name: Fail when unable to get password from secret
-  fail:
-    msg: "Unable to get password from secret please check secret. {{ podman_password.stderr }}"
-  when: podman_password.failed or podman_password == "" or podman_password == None
-
-- name: Get registry from Secret
-  shell: |
-    oc get secret podman-secret -o jsonpath="{.data.registry}" | base64 --decode
-  register: podman_registry
-  ignore_errors: yes
-
-- name: Fail when unable to get registry from Secret
-  fail:
-    msg: "Unable to get registry from secret please check secret. {{ podman_registry.stderr }}"
-  when: podman_registry.failed or podman_registry == "" or podman_registry == None
-
-# Podman login
-- name: Podman Login
-  shell: |
-    podman login --authfile $HOME/authfile --username {{ podman_username.stdout | quote }}  --password {{ podman_password.stdout | quote}} {{ podman_registry.stdout }}
-  register: output
-  ignore_errors: yes
-
-- name: Fail if podman login failed
-  fail:
-    msg: "Podman login failed : {{  output.stderr }}"
-  when: output.failed
-
-# Setting pullsecret
-- name: Set data/pullsecret
-  shell: |
-    oc set data secret/pull-secret -n openshift-config --from-file=.dockerconfigjson=$HOME/authfile
-  register: output
-  ignore_errors: yes
-
-- name: Fail if Set data/pullsecret failed
-  fail:
-    msg: "Set data/pullsecret failed : {{  output.stderr }}"
-  when: output.failed
+- name: Wait for all MachineConfigPools to be updated
+  shell: oc get machineconfigpool --no-headers | awk '{ print $3 $4 $5 }' | grep -wv TrueFalseFalse | wc -l
+  register: unhealthy_mcp
+  until: unhealthy_mcp.stdout | int == 0
+  retries: 60
+  delay: 30
+  when: "'unchanged' not in idms_apply.stdout"
