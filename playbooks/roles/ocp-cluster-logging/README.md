@@ -91,8 +91,27 @@ Role Variables
 | kibana_ldap_validation | no | false  | Set it to true for validating Kibana as LDAP user |
 | log_collector_type | no | `fluentd` | Log collector type. It can be `fluentd` or `vector` |
 | clf_clean_up | no | false  | It is used only for cleaning up Cluster Logging Operators, instances, Catalogsource, etc. from bastion. Playbook will skip remaining all other tasks.|
+| logging_cw_access_key_id | no | `""` | AWS access key ID for CloudWatch secret (creates `cloudwatch_secret`) |
+| logging_cw_secret_access_key | no | `""` | AWS secret access key for CloudWatch secret |
+| logging_loki_storage_endpoint | no | `""` | S3/COS storage endpoint for LokiStack (CLO >= 5.9) |
+| logging_loki_storage_region | no | `""` | S3/COS storage region for LokiStack |
+| logging_loki_storage_bucket | no | `""` | S3/COS bucket name for LokiStack |
+| logging_loki_access_key_id | no | `""` | S3/COS access key ID for `lokicred-secret` |
+| logging_loki_access_key_secret | no | `""` | S3/COS access key secret for `lokicred-secret` |
+| logging_nfs_setup_script | no | `""` | Script path to set up NFS StorageClass when no StorageClass exists on cluster |
+| logging_art_images_auth | no | `""` | Base64 auth for ART images share in cluster pull secret |
+| logging_stage_registry_user | no | `""` | Registry user for `registry.stage.redhat.io` in cluster pull secret |
+| logging_stage_registry_token | no | `""` | Registry token for `registry.stage.redhat.io` in cluster pull secret |
+| logging_syslog_vm_ip | no | `""` | IP address of external Syslog VM to add to inventory |
+| logging_kafka_vm_ip | no | `""` | IP address of external Kafka VM to add to inventory |
+| gcp_service_account_json | no | `""` | Google Cloud Logging service account JSON key |
+| gcp_service_account_file | no | `""` | Google Cloud Logging service account file path on bastion |
+| gcp_service_account_b64 | no | `""` | Google Cloud Logging service account base64 encoded key |
+| gcp_project_id | no | `""` | Google Cloud Logging project ID (defaults to `project_id` in JSON key) |
+| gcp_log_id_prefix | no | `""` | Google Cloud Logging log ID prefix |
+| gcp_log_wait_minutes | no | `2` | Minutes to pause for logs to reach Google Cloud Logging |
 
-#### Note: 
+#### Note:
 - The Elasticsearch is used as a default log store for Logging versions below 5.9. For logging versions greater than or equal to 5.9, Lokistack is used as a default log store.
 - To send logs to particular external systems set only URL/secret varibables for that external system.
 - For the internal Elasticsearch and external loki logs will not be deleted.

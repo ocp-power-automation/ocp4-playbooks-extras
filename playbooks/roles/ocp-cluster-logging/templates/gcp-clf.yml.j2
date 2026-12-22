@@ -1,0 +1,77 @@
+apiVersion: observability.openshift.io/v1
+kind: ClusterLogForwarder
+metadata:
+  name: gcp-collector
+  namespace: openshift-logging
+spec:
+  filters:
+    - name: my-app-label
+      type: openshiftLabels
+      openshiftLabels:
+        label: '{{ log_labels }}-app'
+    - name: my-audit-label
+      type: openshiftLabels
+      openshiftLabels:
+        label: '{{ log_labels }}-audit'
+    - name: my-infra-label
+      type: openshiftLabels
+      openshiftLabels:
+        label: '{{ log_labels }}-infra'
+  outputs:
+    - name: gcp-app
+      type: googleCloudLogging
+      googleCloudLogging:
+        authentication:
+          credentials:
+            key: google-application-credentials.json
+            secretName: gcp-secret
+        id:
+          type: project
+          value: "{{ gcp_project }}"
+        logId: "{{ gcp_log_id_prefix }}-app"
+    - name: gcp-infra
+      type: googleCloudLogging
+      googleCloudLogging:
+        authentication:
+          credentials:
+            key: google-application-credentials.json
+            secretName: gcp-secret
+        id:
+          type: project
+          value: "{{ gcp_project }}"
+        logId: "{{ gcp_log_id_prefix }}-infra"
+    - name: gcp-audit
+      type: googleCloudLogging
+      googleCloudLogging:
+        authentication:
+          credentials:
+            key: google-application-credentials.json
+            secretName: gcp-secret
+        id:
+          type: project
+          value: "{{ gcp_project }}"
+        logId: "{{ gcp_log_id_prefix }}-audit"
+  pipelines:
+    - name: gcp-app-pipeline
+      inputRefs:
+        - application
+      filterRefs:
+        - my-app-label
+      outputRefs:
+        - gcp-app
+    - name: gcp-infra-pipeline
+      inputRefs:
+        - infrastructure
+      filterRefs:
+        - my-infra-label
+      outputRefs:
+        - gcp-infra
+    - name: gcp-audit-pipeline
+      inputRefs:
+        - audit
+      filterRefs:
+        - my-audit-label
+      outputRefs:
+        - gcp-audit
+  serviceAccount:
+    name: logcollector
