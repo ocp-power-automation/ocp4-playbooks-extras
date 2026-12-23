@@ -45,6 +45,12 @@
         version: "{{ openshift_test_private_git_branch }}"
         force: true
 
+    - name: Download openshift origin module
+      shell: go mod download github.com/openshift/origin
+      environment: "{{ openshift_test_private_env }}"
+      args:
+        chdir: "{{ openshift_test_private_directory }}/openshift-tests-private"
+
     - name: Run make build command at target
       shell: make
       environment: "{{ openshift_test_private_env }}"
@@ -74,5 +80,6 @@
       args:
         chdir: "{{ openshift_test_private_directory }}/openshift-tests-private"
       environment: "{{ openshift_test_private_env }}"
+      ignore_errors: "{{ openshift_test_private_ignore_errors }}"
 
   when: openshift_test_private_validation
