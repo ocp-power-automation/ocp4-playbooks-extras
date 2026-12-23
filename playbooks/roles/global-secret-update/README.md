@@ -1,37 +1,24 @@
 Global Secret Update
 =========
 
-This is a role which is created for global secret update. This can be used in different ansible playbooks or separately.   
+This is a role which creates a cluster-wide `ImageDigestMirrorSet` (`global-stage-mirror`) so that images pulled from `registry.redhat.io` by digest are redirected to `registry.stage.redhat.io`. This can be used in different ansible playbooks or separately.
 
 ### It performs following operations:  
-- Set `disableAllDefaultSources` to true
-- Get pull secret and store it in root location as $HOME/authfile
-- Get `username` , `password` and `registry` from ocp secret named as `podman-secret`
-- Podman login and then set pull secret
+- Render and apply the `global-stage-mirror` ImageDigestMirrorSet (`registry.redhat.io` -> `registry.stage.redhat.io`)
+- If the IDMS was created or changed, wait for all MachineConfigPools to finish updating
 
 Note:
 -----
  - Only to run this role individually set `global_secret_update` to true.
  - To include this role in another playbook, please do not set `global_secret_update` to true. This role can be added directly.
+ - The role does not modify the cluster pull secret.
+ - An IDMS only redirects pulls made by digest. Pulls by tag are not redirected.
 
 Requirements
 ------------
 
  - Running OCP 4.x cluster is needed.
- - Create one OCP secret with name `podman-secret`  in the default namespace and has following keys:
-`username` ,`password`  and `registry`   
-eg.
-```
-apiVersion: v1
-kind: Secret
-metadata:
-  name: podman-secret
-type: kubernetes.io/basic-auth
-stringData:
-  username: admin
-  password: t0p-Secret
-  registry: exampe.redhat.io
-```
+ - The cluster pull secret (`secret/pull-secret` in `openshift-config`) must already contain credentials for `registry.stage.redhat.io`.
 
 Role Variables
 --------------
