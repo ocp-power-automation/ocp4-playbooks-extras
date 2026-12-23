@@ -137,7 +137,7 @@
     - name: Check the secondary-scheduler pods running
       shell: oc get pods -n openshift-secondary-scheduler-operator --no-headers | grep "Running" | wc -l
       register: sso_pods
-      until: sso_pods.stdout|int == 2
+      until: sso_pods.stdout|int >= 2
       retries: 5
       delay: 10
 
@@ -150,6 +150,37 @@
 
 - name: Run e2e test cases
   block:
+  - name: Delete SecondaryScheduler CR and operator namespace before e2e
+    shell: |
+      oc delete secondaryscheduler cluster -n openshift-secondary-scheduler-operator --ignore-not-found
+      oc delete ns openshift-secondary-scheduler-operator --ignore-not-found --wait=true
+    ignore_errors: true
+
+  - name: Grant secondary-scheduler service account access to devicetaintrules (RBAC gap in operator for newer Kubernetes)
+    kubernetes.core.k8s:
+      state: present
+      definition:
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRole
+          metadata:
+            name: sso-devicetaintrules-reader
+          rules:
+          - apiGroups: ["resource.k8s.io"]
+            resources: ["devicetaintrules"]
+            verbs: ["get", "list", "watch"]
+        - apiVersion: rbac.authorization.k8s.io/v1
+          kind: ClusterRoleBinding
+          metadata:
+            name: sso-devicetaintrules-reader
+          roleRef:
+            apiGroup: rbac.authorization.k8s.io
+            kind: ClusterRole
+            name: sso-devicetaintrules-reader
+          subjects:
+          - kind: ServiceAccount
+            name: secondary-scheduler
+            namespace: openshift-secondary-scheduler-operator
+
   - name: Install dependencies for running e2e tests
     dnf:
       name: make
@@ -176,7 +207,7 @@
       version: "{{ sso_e2e_github_branch }}"
 
   - name: Run make target
-    make:
+    community.general.make:
       chdir: "{{ sso_directory }}/openshift-tests-private"
       target: build
 
@@ -272,6 +303,16 @@
     until: sso_namespace_count.stdout|int == 0
     retries: 15
     delay: 30
+
+  - name: Delete the devicetaintrules ClusterRoleBinding and ClusterRole
+    kubernetes.core.k8s:
+      state: absent
+      api_version: rbac.authorization.k8s.io/v1
+      kind: "{{ item }}"
+      name: sso-devicetaintrules-reader
+    loop:
+      - ClusterRoleBinding
+      - ClusterRole
 
   - name: Delete the workplace
     file:
