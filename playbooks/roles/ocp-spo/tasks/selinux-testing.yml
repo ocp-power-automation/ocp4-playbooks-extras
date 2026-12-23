@@ -60,10 +60,18 @@
             name: demo
 
     - name: Wait for Profile Recording to be Ready
-      shell: |
-        oc wait --for=condition=ready --timeout=300s selinuxprofile test-recording-demo
-        oc get selinuxprofile test-recording-demo
-        
+      shell: oc wait --for=condition=ready --timeout=30s selinuxprofile test-recording-demo
+      register: profile_wait
+      changed_when: false
+      retries: 10
+      delay: 15
+      until: profile_wait is succeeded
+
+    - name: Get SELinux Profile details
+      shell: oc get selinuxprofile test-recording-demo
+      register: profile_details
+      changed_when: false
+
     - name: Verify profile Recording
       shell: "oc get selinuxprofile | grep test-recording-demo | awk '{print $3}'"
       register: record_status
