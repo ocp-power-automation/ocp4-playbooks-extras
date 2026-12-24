@@ -68,7 +68,6 @@
             name: test-pod
           spec:
             securityContext:
-              runAsNonRoot: true
               seccompProfile:
                 type: Localhost
                 localhostProfile: operator/profile1.json
