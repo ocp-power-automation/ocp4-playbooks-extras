@@ -70,6 +70,7 @@ descheduler_role_enable: false
 descheduler_operator_deploy: false
 descheduler_catalogsource_image: "quay.io/openshift-release-dev/ocp-release-nightly:iib-int-index-art-operators-4.12"
 descheduler_catalogsource_name: "kube-descheduler-operator-catalog"
+descheduler_enable_global_secret: false
 descheduler_namespace: "openshift-descheduler"
 descheduler_channel: "4.12"
 descheduler_e2e_tests_run: false
@@ -199,6 +200,7 @@ golang_installation_path: "/usr/local/"
 # ocp-sbo-operator required vars
 ocp_sbo: false
 sbo_catalogsource_image: ""
+sbo_enable_global_secret: false
 sbo_update_channel: ""
 acceptance_tests: false
 golang_tarball_sbo: https://dl.google.com/go/go1.17.6.linux-ppc64le.tar.gz
@@ -234,6 +236,7 @@ jenkins_cleanup: false
 ocp_vpa: false
 vpa_update_channel: ""
 vpa_catalogsource_image: ""
+vpa_enable_global_secret: false
 vpa_update_mode_auto: false
 vpa_update_mode_initial: false
 vpa_update_mode_off: false
@@ -313,6 +316,7 @@ fio_cleanup: true
 sso_enabled: false
 sso_directory: "/tmp/sso"
 sso_catalogsource_image: ""        # "brew.registry.redhat.io/rh-osbs/iib:327237"
+sso_enable_global_secret: false
 sso_upgrade_channel: "stable"
 sso_schedulerImage: "registry.k8s.io/scheduler-plugins/kube-scheduler:v0.30.6"
 sso_go_tarball: "https://go.dev/dl/go1.22.4.linux-ppc64le.tar.gz"
@@ -361,6 +365,7 @@ delete_pdb: false
 nmstate_enabled: false
 nmstate_install_operator: true
 nmstate_catalogsource_image: ""
+nmstate_enable_global_secret: false
 nmstate_upgrade_channel: "stable"
 nmstate_directory: "/tmp/nmstate"
 nmstate_golang_tarball: "https://go.dev/dl/go1.24.10.linux-ppc64le.tar.gz"
@@ -519,6 +524,7 @@ pause_image: "registry.k8s.io/pause:3.6"  # Image for the pause container
 ingress_firewall_enabled: false            #set to true for ingress firewall operator installation
 ingress_catalogsource_image: "quay.io/openshift-qe-optional-operators/aosqe-index:v4.17"   
 ingress_catalogsource_name: "qe-app-registry"       
+ingress_enable_global_secret: false
 ingress_namespace: "openshift-ingress-node-firewall"                   
 ingress_directory: "/tmp/ingress"
 ingress_go_tarball: https://dl.google.com/go/go1.22.1.linux-ppc64le.tar.gz
@@ -530,6 +536,7 @@ ingress_e2e_github_branch: "master"
 cost_management_enabled: false
 cost_management_directory: "~/iqe-workspace-dev"
 cost_management_catalogsource_image: ""         # "brew.registry.redhat.io/rh-osbs/iib:327237"
+cost_management_enable_global_secret: false
 cost_management_upgrade_channel: "stable"
 cost_management_e2e: false
 cost_management_e2e_github_repo: ""

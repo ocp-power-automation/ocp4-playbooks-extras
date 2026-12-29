@@ -52,6 +52,7 @@ Role Variables
 |----------|----------|---------|----------|
 | vpa_update_channel  | no | stable | Subscription update channel |
 | vpa_catalogsource_image  | no | It will use default catalog source `redhat-operators` | Catalog source index image |
+| vpa_enable_global_secret | no | false | Role var to update the global pull-secret using the global-secret-update role. |
 | vpa_update_mode_auto  | no | false | It creates VPA with `updateMode: Auto` |
 | vpa_update_mode_initial  | no | false | It creates VPA with `updateMode: Initial` |
 | vpa_update_mode_off | no | false | It creates VPA with `updateMode: Off` |
@@ -80,7 +81,7 @@ Example Playbook
   - name: Include the global-secret-update role
     include_role:
       name: global-secret-update
-    when: vpa_catalogsource_image != "" and vpa_catalogsource_image != None and vpa_cleanup == false
+    when: vpa_enable_global_secret and vpa_catalogsource_image != "" and vpa_catalogsource_image != None and vpa_cleanup == false
 
   - name: Include the Vertical Pod Autoscaler Operator role
     include_role:

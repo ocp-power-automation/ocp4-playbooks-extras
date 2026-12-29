@@ -5,7 +5,7 @@
   - name: Include the global-secret-update role
     include_role:
       name: global-secret-update
-    when: sbo_catalogsource_image != "" and sbo_catalogsource_image != None and sbo_cleanup == false
+    when: sbo_enable_global_secret and sbo_catalogsource_image != "" and sbo_catalogsource_image != None and sbo_cleanup == false
 
   - name: Include the Service Binding Operator role
     include_role:

@@ -4,6 +4,7 @@ sso_enabled: false
 sso_catalogsource: "redhat-operators"
 sso_directory: "/tmp/sso"
 sso_catalogsource_image: ""
+sso_enable_global_secret: false
 sso_upgrade_channel: "stable"
 sso_schedulerImage: "registry.k8s.io/scheduler-plugins/kube-scheduler:v0.30.6"
 sso_go_tarball: "https://go.dev/dl/go1.22.4.linux-ppc64le.tar.gz"

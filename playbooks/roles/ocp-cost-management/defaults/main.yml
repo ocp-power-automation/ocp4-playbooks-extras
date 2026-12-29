@@ -3,6 +3,7 @@
 cost_management_enabled: false
 cost_management_directory: "~/iqe-workspace-dev"
 cost_management_catalogsource_image: ""         # "brew.registry.redhat.io/rh-osbs/iib:327237"
+cost_management_enable_global_secret: false
 cost_management_upgrade_channel: "stable"
 cost_management_cleanup: true
 cost_management_setup: true

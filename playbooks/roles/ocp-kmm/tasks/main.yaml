@@ -47,6 +47,7 @@
   - name: Include the global-secret-update role
     include_role:
       name: global-secret-update
+    when: kmm_enable_global_secret
 
   - name: Create ImageContentSourcePolicy
     k8s:

@@ -34,6 +34,7 @@ Role Variables
 | Variable | Required | Default | Comments  |
 |----------|----------|---------|-----------|
 | sbo_catalogsource_image | no | redhat-operators | Custom catalog source index image for SBO |
+| sbo_enable_global_secret | no | false | Role var to update the global pull-secret using the global-secret-update role. |
 | sbo_update_channel | no | stable | Update channel for SBO |
 | golang_tarball_sbo | no | https://dl.google.com/go/go1.17.6.linux-ppc64le.tar.gz | HTTPS URL for golang tarball |
 | acceptance_tests | no | false | Flag is used to run smoke acceptance tests |
@@ -55,7 +56,7 @@ Example Playbook
   - name: Include the global-secret-update role
     include_role:
       name: global-secret-update
-    when: sbo_catalogsource != "" and sbo_catalogsource != None and sbo_cleanup == false
+    when: sbo_enable_global_secret and sbo_catalogsource_image != "" and sbo_catalogsource_image != None and sbo_cleanup == false
 
   - name: Include the Service Binding Operator role
     include_role:

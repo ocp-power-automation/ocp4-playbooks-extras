@@ -2,6 +2,7 @@
 ocp_vpa: false
 vpa_update_channel: ""
 vpa_catalogsource_image: ""
+vpa_enable_global_secret: false
 vpa_update_mode_auto: false
 vpa_update_mode_initial: false
 vpa_update_mode_off: false
