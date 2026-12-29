@@ -28,6 +28,7 @@
         - name: Include the global pull-secret update role to extract podman-secret
           include_role:
             name: global-secret-update
+          when: descheduler_enable_global_secret
 
         - name: Include the catalogsource setup role
           include_role:

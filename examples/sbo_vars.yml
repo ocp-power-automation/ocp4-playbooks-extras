@@ -1,6 +1,7 @@
 # ocp-sbo-operator required vars
 ocp_sbo: false
 sbo_catalogsource_image: "brew.registry.redhat.io/rh-osbs/iib-pub-pending:v4.11"
+sbo_enable_global_secret: false
 sbo_update_channel: ""
 acceptance_tests: false
 sbo_git_branch: "master"

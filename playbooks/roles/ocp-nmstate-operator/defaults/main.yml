@@ -3,6 +3,7 @@
 nmstate_enabled: false
 nmstate_install_operator: true
 nmstate_catalogsource_image: ""
+nmstate_enable_global_secret: false
 nmstate_catalogsource: "redhat-operators"
 nmstate_upgrade_channel: "stable"
 nmstate_directory: "/tmp/nmstate"

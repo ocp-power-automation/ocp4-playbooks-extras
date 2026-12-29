@@ -23,6 +23,7 @@ Role Variables
 | kmm_registry_namespace         | no       | "openshift-kmm"   |  kmm registry namespace                        |
 | kmm_catalogsource_name         | no       |                   | kmm Catalogsource Name                         |
 | kmm_catalogsource_image        | no       |                   | kmm Catalogsource Image                        |
+| kmm_enable_global_secret       | no       | false             | Role var to update the global pull-secret using the global-secret-update role. |
 | cluster_upi                    | no       |    false          | #set to true if using UPI cluster              |
 
 Dependencies

@@ -29,6 +29,7 @@ Role Variables
 | sso_enabled                    | no       |   false     | Set it to true to run this playbook            |
 | sso_directory                  | no       | `/tmp/sso`  | Working directory for secondary scheduler operator|
 | sso_catalogsource_image        | yes       |             | Catlog source index image. If not defined, default `redhat-operators` catalog source will be used |
+| sso_enable_global_secret       | no        | false       | Role var to update the global pull-secret using the global-secret-update role. |
 | sso_upgrade_channel            | no       |    stable   | Channel version for the secondary scheduler operator|
 | sso_schedulerImage             | no       | registry.k8s.io/scheduler-plugins/kube-scheduler:v0.30.6 | k8s client package  versions that the scheduler-plugins are compiled with |
 | sso_go_tarball                 | no       | https://go.dev/dl/go1.22.4.linux-ppc64le.tar.gz | HTTPS URL for golang tarball |

@@ -17,6 +17,7 @@ Role Variables
 | cost_management_enabled                            | yes       | false                                                                                |   enable the cost management if required                                                                       |
 | cost_management_directory                   | yes       | /tmp/costmanagement                                                                                |  cost management temporary directory                                                                     |
 | cost_management_catalogsource_image               | yes       | ""                                                                                 |  index image build id                                                                           |
+| cost_management_enable_global_secret | no | false | Role var to update the global pull-secret using the global-secret-update role. |
 | cost_management_upgrade_channel                   | no       | stable                                                                              | channel                                                                                                       |
 | cost_management_e2e                      | yes       |  false                                                                   |                                                                                                          |
 | cost_management_e2e_github_repo                | yes       |""  |  |

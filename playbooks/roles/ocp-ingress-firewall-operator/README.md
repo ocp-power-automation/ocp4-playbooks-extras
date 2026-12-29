@@ -25,6 +25,7 @@ Role Variables
 | ingress_directory           | no       | `/tmp/ingress` | Working directory for ingress operator         |
 | ingress_catalogsource_image | no       |  "quay.io/openshift-qe-optional-operators/aosqe-index:v4.17"  | Catlog source index image.  |
 | ingress_catalogsource_name | no       |  "qe-app-registry"   | Catlog source index name.  |
+| ingress_enable_global_secret | no       | false   | Role var to update the global pull-secret using the global-secret-update role. |
 | ingress_namespace | no       |  "openshift-ingress-node-firewall"    | Namespace for deploying ingress operator |
 | ingress_e2e                 | no       |    false    | Set it true for running e2e tests              |
 | ingress_e2e_github_repo     | no       |     "https://github.com/openshift/openshift-tests-private"      | github repository for running e2e tests        |
